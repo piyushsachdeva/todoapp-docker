@@ -1,0 +1,57 @@
+
+
+trigger:
+  - main
+resources:
+  - repo: self
+variables:
+  dockerRegistryServiceConnection: 123a27ab-563f-4713-880e-33d03b41fd68
+  imageRepository: docker
+  containerRegistry: deckerdemo.azurecr.io
+  dockerfilePath: $(Build.SourcesDirectory)/Dockerfile
+  tag: $(Build.BuildId)
+  vmImageName: ubuntu-latest
+stages:
+  - stage: Build
+    displayName: Build and push stage
+    jobs:
+      - job: Build
+        displayName: Build
+        pool:
+          vmImage: $(vmImageName)
+        steps:
+          - task: AzureCLI@2
+            inputs:
+              azureSubscription: Azure subscription 1(114241dd-1f60-41fb-9709-42a610ccbeb6)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az acr login --name=$(containerRegistry)
+          - task: Docker@2
+            displayName: Build and push an image to container registry
+            inputs:
+              command: buildAndPush
+              repository: $(imageRepository)
+              dockerfile: $(dockerfilePath)
+              containerRegistry: $(dockerRegistryServiceConnection)
+              tags: |
+                $(tag)
+          - task: AzureCLI@2
+            inputs:
+              azureSubscription: Azure subscription 1($$$$$$$)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: >
+                az provider register --namespace Microsoft.ContainerInstance
+                az provider wait --namespace Microsoft.ContainerInstance --state Registered
+                az container create \
+                  --name deckerdemo \
+                  --resource-group dockerdemo_rg \
+                  --image $(containerRegistry)/$(imageRepository):$(tag) \
+                  --registry-login-server $(containerRegistry) \
+                  --registry-username deckerdemo \
+                  --registry-password xxxxx \
+                  --dns-name-label aci-demo-deckerdemo \
+                  --os-type Linux \
+                  --cpu 1 \
+                  --memory 1.5
